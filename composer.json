@@ -1,0 +1,39 @@
+{
+    "name": "usenadia/usenadia-php",
+    "description": "PHP SDK for the UseNadia public API: schedule posts, manage channels and workspaces, connect channels without a UI, verify webhooks. No dependency.",
+    "type": "library",
+    "license": "MIT",
+    "homepage": "https://usenadia.com/docs/cli/sdk",
+    "keywords": ["social media", "scheduling", "instagram", "tiktok", "webhooks", "usenadia"],
+    "authors": [
+        {"name": "UseNadia", "email": "support@usenadia.com", "homepage": "https://usenadia.com"}
+    ],
+    "support": {
+        "email": "support@usenadia.com",
+        "docs": "https://usenadia.com/docs/cli/sdk"
+    },
+    "require": {
+        "php": "^8.1",
+        "ext-curl": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5 || ^11.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "UseNadia\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "UseNadia\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
