@@ -27,7 +27,7 @@ namespace UseNadia;
  */
 final class Nadia
 {
-    public const VERSION = '0.1.0';
+    public const VERSION = '0.2.0';
     public const DEFAULT_BASE_URL = 'https://app.usenadia.com/api';
 
     /** The types the upload in parts takes; anything else goes whole. */
@@ -178,11 +178,55 @@ final class Nadia
      * Schedule, publish or draft a post on one or more channels
      * (`type`: `draft`, `schedule` or `now`).
      *
+     * Sent with an `Idempotency-Key` (a new UUID unless you pass one), the
+     * same on the retries of a timeout or a `5xx`: the post is created once.
+     * Your own key makes a call you may run again safe the same way, for 24
+     * hours.
+     *
      * @param array<string, mixed> $body
      */
-    public function post(array $body): mixed
+    public function post(array $body, ?string $idempotencyKey = null): mixed
     {
-        return $this->request('POST', '/public/v1/posts', body: $body);
+        return $this->request('POST', '/public/v1/posts', body: $body, headers: self::idempotency($idempotencyKey));
+    }
+
+    /**
+     * Check a post as its creation does, and write nothing (`dry_run=true`):
+     * `['dryRun' => true, 'posts' => [...]]`, what would be written, or the
+     * same `NadiaError` as the creation. A server that answers otherwise
+     * created the post: that is thrown, never taken for a dry run.
+     *
+     * @param array<string, mixed> $body
+     */
+    public function postDryRun(array $body, ?string $idempotencyKey = null): mixed
+    {
+        $headers = $idempotencyKey !== null ? ['Idempotency-Key' => $idempotencyKey] : [];
+        $result = $this->request('POST', '/public/v1/posts', query: ['dry_run' => 'true'], body: $body, headers: $headers);
+        if (!is_array($result) || ($result['dryRun'] ?? null) !== true) {
+            throw new NadiaError(0, $result, 'This UseNadia server does not know dry runs yet: it CREATED the post (the answer is in NadiaError::$body). Delete it if you did not want it.');
+        }
+        return $result;
+    }
+
+    /**
+     * Take a scheduled post off the schedule: it goes back to draft and keeps
+     * its date (PUT /public/v1/posts/{id}/status with `schedule` puts it
+     * back). Allowed until a minute before its time; a published post, one
+     * whose time has come or one waiting for an approval throw a `NadiaError`
+     * that says what to do. Cancelling twice changes nothing the second time.
+     */
+    public function cancelPost(string $id): mixed
+    {
+        try {
+            return $this->request('POST', '/public/v1/posts/' . rawurlencode($id) . '/cancel');
+        } catch (NadiaError $e) {
+            $body = is_array($e->body) ? $e->body : [];
+            $notFound = in_array('Post not found', [$body['msg'] ?? null, $body['message'] ?? null], true);
+            if (in_array($e->status, [404, 405], true) && !$notFound) {
+                throw new NadiaError($e->status, $e->body, 'This UseNadia server cannot cancel a post yet (no POST /public/v1/posts/{id}/cancel): nothing was changed. Use PUT /public/v1/posts/{id}/status with {"status": "draft"}.');
+            }
+            throw $e;
+        }
     }
 
     /**
@@ -469,13 +513,13 @@ final class Nadia
      *
      * @return array<string, mixed>
      */
-    public function upload(string $path, ?string $filename = null): array
+    public function upload(string $path, ?string $filename = null, ?string $idempotencyKey = null): array
     {
         if (!is_file($path) || !is_readable($path)) {
             throw new \InvalidArgumentException("Cannot read the file {$path}.");
         }
 
-        return $this->send(new UploadSource($path, null, $filename ?? basename($path), (int) filesize($path)));
+        return $this->send(new UploadSource($path, null, $filename ?? basename($path), (int) filesize($path)), self::idempotency($idempotencyKey));
     }
 
     /**
@@ -483,9 +527,9 @@ final class Nadia
      *
      * @return array<string, mixed>
      */
-    public function uploadBytes(string $bytes, string $filename): array
+    public function uploadBytes(string $bytes, string $filename, ?string $idempotencyKey = null): array
     {
-        return $this->send(new UploadSource(null, $bytes, $filename, strlen($bytes)));
+        return $this->send(new UploadSource(null, $bytes, $filename, strlen($bytes)), self::idempotency($idempotencyKey));
     }
 
     /**
@@ -501,9 +545,9 @@ final class Nadia
      *
      * @return array<string, mixed>
      */
-    public function uploadFromUrl(string $url): array
+    public function uploadFromUrl(string $url, ?string $idempotencyKey = null): array
     {
-        $current = $this->request('POST', '/public/v1/upload-from-url', body: ['url' => $url]);
+        $current = $this->request('POST', '/public/v1/upload-from-url', body: ['url' => $url], headers: self::idempotency($idempotencyKey));
         if (!self::isUrlImport($current)) {
             return $current;
         }
@@ -531,12 +575,15 @@ final class Nadia
         throw new NadiaError((int) $error['statusCode'], ['msg' => $error['msg']], (string) $error['msg']);
     }
 
-    /** @return array<string, mixed> */
-    private function send(UploadSource $source): array
+    /**
+     * @param array<string, string> $idempotency the Idempotency-Key of the request that opens the upload
+     * @return array<string, mixed>
+     */
+    private function send(UploadSource $source, array $idempotency): array
     {
         $type = self::uploadContentType($source->name);
         if ($type === null) {
-            return $this->uploadWhole($source);
+            return $this->uploadWhole($source, $idempotency);
         }
 
         try {
@@ -544,11 +591,11 @@ final class Nadia
                 'filename' => $source->name,
                 'contentType' => $type,
                 'size' => $source->size,
-            ]);
+            ], headers: $idempotency);
         } catch (NadiaError $error) {
             // No such route: a server from before the upload in parts.
             if ($error->status === 404 || $error->status === 405) {
-                return $this->uploadWhole($source);
+                return $this->uploadWhole($source, $idempotency);
             }
             throw $error;
         }
@@ -580,12 +627,35 @@ final class Nadia
         }
     }
 
-    /** The whole file in one multipart request: `POST /public/v1/upload`. */
-    private function uploadWhole(UploadSource $source): array
+    /**
+     * The whole file in one multipart request: `POST /public/v1/upload`.
+     *
+     * @param array<string, string> $idempotency
+     * @return array<string, mixed>
+     */
+    private function uploadWhole(UploadSource $source, array $idempotency): array
     {
         return $this->request('POST', '/public/v1/upload', multipart: [
             'file' => ['filename' => $source->name, 'content' => $source->read(0, $source->size)],
-        ]);
+        ], headers: $idempotency);
+    }
+
+    /**
+     * The `Idempotency-Key` of a request that creates (plan 178): the
+     * caller's, else a new UUID v4, the same on every retry of `request()`.
+     *
+     * @return array<string, string>
+     */
+    private static function idempotency(?string $key): array
+    {
+        if ($key === null || $key === '') {
+            $b = random_bytes(16);
+            $b[6] = chr((ord($b[6]) & 0x0f) | 0x40);
+            $b[8] = chr((ord($b[8]) & 0x3f) | 0x80);
+            $key = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
+        }
+
+        return ['Idempotency-Key' => $key];
     }
 
     /**

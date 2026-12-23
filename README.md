@@ -4,7 +4,7 @@ PHP SDK for the **UseNadia** public API (`/public/v1`) — schedule posts, manag
 channels and workspaces, connect a channel without any UI of ours, check the
 signature of a webhook. No dependency: PHP 8.1+, `ext-curl`, `ext-json`.
 
-[UseNadia](https://usenadia.com) schedules your posts and answers comments and DMs on your social channels. Documentation: [usenadia.com/docs/cli/sdk](https://usenadia.com/docs/cli/sdk) · [API reference](https://usenadia.com/docs/public-api/introduction).
+[UseNadia](https://usenadia.com) schedules your posts and answers comments and DMs on your social channels. Documentation: [usenadia.com/docs/cli/sdk](https://usenadia.com/docs/cli/sdk) · [API reference](https://usenadia.com/docs/public-api).
 
 ```bash
 composer require usenadia/usenadia-php
@@ -222,7 +222,14 @@ Every response with a status ≥ 400 throws a `UseNadia\NadiaError` carrying
 (`getMessage()`). `isTransient()` is true for 0, 429 and 5xx — those are retried
 automatically (twice by default, `new Nadia($key, retries: 0)` to turn it off),
 a 429 after the `Retry-After` it gave. After each call,
-`$nadia->lastRateLimit` holds `limit`, `remaining`, `reset` and `retryAfter`.
+`$nadia->lastRateLimit` holds `limit`, `remaining`, `reset` (seconds until the window ends) and `retryAfter`.
+`post()` and the uploads send an `Idempotency-Key`, the same on every retry, so
+a retry never creates twice; `post($body, idempotencyKey: '…')` gives your own,
+to repeat a call safely for 24 hours.
+`postDryRun($body)` has the server check a post and write nothing: what would
+be created (`['dryRun' => true, 'posts' => [...]]`), or the same `NadiaError`.
+`cancelPost($id)` takes a scheduled post off the schedule: back to draft, its
+date kept, until a minute before its time.
 
 ## Confirmations
 

@@ -18,7 +18,7 @@ namespace UseNadia;
  *
  *     $nadia->api->getChannelAnalytics($channelId, ['date' => '7']);
  *
- * 118 operations.
+ * 151 operations.
  */
 final class Api
 {
@@ -206,12 +206,13 @@ final class Api
      *
      * `POST /public/v1/posts`
      *
+     * @param array{dry_run?: string|int|bool} $query Query string.
      * @param array<string, mixed> $body JSON body.
      * @return mixed The decoded JSON answer (`null` when there is none).
      */
-    public function createPost(array $body): mixed
+    public function createPost(array $query, array $body): mixed
     {
-        return $this->nadia->request('POST', '/public/v1/posts', body: $body);
+        return $this->nadia->request('POST', '/public/v1/posts', query: $query, body: $body);
     }
 
     /**
@@ -410,6 +411,19 @@ final class Api
     }
 
     /**
+     * Cancel a scheduled post
+     *
+     * `POST /public/v1/posts/{id}/cancel`
+     *
+     * @param string $id Path parameter `id`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function cancelPost(string $id): mixed
+    {
+        return $this->nadia->request('POST', '/public/v1/posts/' . rawurlencode($id) . '/cancel');
+    }
+
+    /**
      * List the posts waiting for approval
      *
      * `GET /public/v1/posts/approvals`
@@ -515,6 +529,45 @@ final class Api
     public function setPostReleaseId(string $id, array $body): mixed
     {
         return $this->nadia->request('PUT', '/public/v1/posts/' . rawurlencode($id) . '/release-id', body: $body);
+    }
+
+    /**
+     * Read the partnership ad code of a published Instagram post
+     *
+     * `GET /public/v1/posts/{id}/ad-code`
+     *
+     * @param string $id Path parameter `id`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function getPostAdCode(string $id): mixed
+    {
+        return $this->nadia->request('GET', '/public/v1/posts/' . rawurlencode($id) . '/ad-code');
+    }
+
+    /**
+     * Get a partnership ad code for a published Instagram post
+     *
+     * `POST /public/v1/posts/{id}/ad-code`
+     *
+     * @param string $id Path parameter `id`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function createPostAdCode(string $id): mixed
+    {
+        return $this->nadia->request('POST', '/public/v1/posts/' . rawurlencode($id) . '/ad-code');
+    }
+
+    /**
+     * Take the partnership ad code of a published Instagram post off
+     *
+     * `DELETE /public/v1/posts/{id}/ad-code`
+     *
+     * @param string $id Path parameter `id`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function deletePostAdCode(string $id): mixed
+    {
+        return $this->nadia->request('DELETE', '/public/v1/posts/' . rawurlencode($id) . '/ad-code');
     }
 
     /**
@@ -760,7 +813,7 @@ final class Api
      *
      * `GET /public/v1/inbox`
      *
-     * @param array{type?: string|int|bool, state?: string|int|bool, integration?: string|int|bool, workspace?: string|int|bool, since?: string|int|bool, until?: string|int|bool, search?: string|int|bool, limit?: string|int|bool, after?: string|int|bool} $query Query string.
+     * @param array{type?: string|int|bool, state?: string|int|bool, label?: string|int|bool, integration?: string|int|bool, workspace?: string|int|bool, since?: string|int|bool, until?: string|int|bool, search?: string|int|bool, limit?: string|int|bool, after?: string|int|bool} $query Query string.
      * @return mixed The decoded JSON answer (`null` when there is none).
      */
     public function listInboxItems(array $query = []): mixed
@@ -769,7 +822,7 @@ final class Api
     }
 
     /**
-     * Mark comments and conversations done
+     * Mark comments and conversations done, or label them
      *
      * `POST /public/v1/inbox/state`
      *
@@ -1605,5 +1658,387 @@ final class Api
     public function redeliverWebhookDelivery(string $id, string $deliveryId): mixed
     {
         return $this->nadia->request('POST', '/public/v1/webhooks/' . rawurlencode($id) . '/deliveries/' . rawurlencode($deliveryId) . '/redeliver');
+    }
+
+    /**
+     * List evergreen posts
+     *
+     * `GET /public/v1/posts/evergreen`
+     *
+     * @param array{workspace_id?: string|int|bool, workspace?: string|int|bool} $query Query string.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function listEvergreenPosts(array $query = []): mixed
+    {
+        return $this->nadia->request('GET', '/public/v1/posts/evergreen', query: $query);
+    }
+
+    /**
+     * Get a post's evergreen setting
+     *
+     * `GET /public/v1/posts/{id}/evergreen`
+     *
+     * @param string $id Path parameter `id`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function getPostEvergreen(string $id): mixed
+    {
+        return $this->nadia->request('GET', '/public/v1/posts/' . rawurlencode($id) . '/evergreen');
+    }
+
+    /**
+     * Configure evergreen recycling on a post
+     *
+     * `PUT /public/v1/posts/{id}/evergreen`
+     *
+     * @param string $id Path parameter `id`.
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function updatePostEvergreen(string $id, array $body): mixed
+    {
+        return $this->nadia->request('PUT', '/public/v1/posts/' . rawurlencode($id) . '/evergreen', body: $body);
+    }
+
+    /**
+     * Recycle an evergreen post now
+     *
+     * `POST /public/v1/posts/{id}/evergreen/recycle`
+     *
+     * @param string $id Path parameter `id`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function recycleEvergreenPost(string $id): mixed
+    {
+        return $this->nadia->request('POST', '/public/v1/posts/' . rawurlencode($id) . '/evergreen/recycle');
+    }
+
+    /**
+     * List a post's follow-up comments and how each went
+     *
+     * `GET /public/v1/posts/{id}/follow-up-comments`
+     *
+     * @param string $id Path parameter `id`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function listPostFollowUpComments(string $id): mixed
+    {
+        return $this->nadia->request('GET', '/public/v1/posts/' . rawurlencode($id) . '/follow-up-comments');
+    }
+
+    /**
+     * Replace a post's follow-up comments (up to 10, each 0 to 7 days after the publication)
+     *
+     * `PUT /public/v1/posts/{id}/follow-up-comments`
+     *
+     * @param string $id Path parameter `id`.
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function setPostFollowUpComments(string $id, array $body): mixed
+    {
+        return $this->nadia->request('PUT', '/public/v1/posts/' . rawurlencode($id) . '/follow-up-comments', body: $body);
+    }
+
+    /**
+     * Send a sign-in code to the person's e-mail — no API key, the first call of an agent
+     *
+     * `POST /public/v1/agent-signup/code`
+     *
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function requestAgentSignupCode(array $body): mixed
+    {
+        return $this->nadia->request('POST', '/public/v1/agent-signup/code', body: $body);
+    }
+
+    /**
+     * Exchange the code for an API key on the person's existing account; the key is returned in this answer only
+     *
+     * `POST /public/v1/agent-signup/verify`
+     *
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function verifyAgentSignupCode(array $body): mixed
+    {
+        return $this->nadia->request('POST', '/public/v1/agent-signup/verify', body: $body);
+    }
+
+    /**
+     * Ask a sign-in link for the person — no API key; a new account or a key on the existing one, through Google
+     *
+     * `POST /public/v1/agent-signup/link`
+     *
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function requestAgentSignupLink(array $body): mixed
+    {
+        return $this->nadia->request('POST', '/public/v1/agent-signup/link', body: $body);
+    }
+
+    /**
+     * Wait for the person to sign in on the link's page, then get the API key — returned in this answer only
+     *
+     * `POST /public/v1/agent-signup/wait`
+     *
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function waitAgentSignupKey(array $body): mixed
+    {
+        return $this->nadia->request('POST', '/public/v1/agent-signup/wait', body: $body);
+    }
+
+    /**
+     * Change the alt text or the cover of a media
+     *
+     * `PUT /public/v1/media/{id}`
+     *
+     * @param string $id Path parameter `id`.
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function updateMedia(string $id, array $body): mixed
+    {
+        return $this->nadia->request('PUT', '/public/v1/media/' . rawurlencode($id), body: $body);
+    }
+
+    /**
+     * Delete a media
+     *
+     * `DELETE /public/v1/media/{id}`
+     *
+     * @param string $id Path parameter `id`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function deleteMedia(string $id): mixed
+    {
+        return $this->nadia->request('DELETE', '/public/v1/media/' . rawurlencode($id));
+    }
+
+    /**
+     * The Wrapped of a year
+     *
+     * `GET /public/v1/wrapped/{year}`
+     *
+     * @param string $year Path parameter `year`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function getWrapped(string $year): mixed
+    {
+        return $this->nadia->request('GET', '/public/v1/wrapped/' . rawurlencode($year));
+    }
+
+    /**
+     * List the labels of the posts
+     *
+     * `GET /public/v1/posts/tags`
+     *
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function listPostTags(): mixed
+    {
+        return $this->nadia->request('GET', '/public/v1/posts/tags');
+    }
+
+    /**
+     * Create a label of the posts
+     *
+     * `POST /public/v1/posts/tags`
+     *
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function createPostTag(array $body): mixed
+    {
+        return $this->nadia->request('POST', '/public/v1/posts/tags', body: $body);
+    }
+
+    /**
+     * Rename a label, change its color
+     *
+     * `PUT /public/v1/posts/tags/{id}`
+     *
+     * @param string $id Path parameter `id`.
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function updatePostTag(string $id, array $body): mixed
+    {
+        return $this->nadia->request('PUT', '/public/v1/posts/tags/' . rawurlencode($id), body: $body);
+    }
+
+    /**
+     * Delete a label of the posts
+     *
+     * `DELETE /public/v1/posts/tags/{id}`
+     *
+     * @param string $id Path parameter `id`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function deletePostTag(string $id): mixed
+    {
+        return $this->nadia->request('DELETE', '/public/v1/posts/tags/' . rawurlencode($id));
+    }
+
+    /**
+     * List the signatures
+     *
+     * `GET /public/v1/signatures`
+     *
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function listSignatures(): mixed
+    {
+        return $this->nadia->request('GET', '/public/v1/signatures');
+    }
+
+    /**
+     * Create a signature
+     *
+     * `POST /public/v1/signatures`
+     *
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function createSignature(array $body): mixed
+    {
+        return $this->nadia->request('POST', '/public/v1/signatures', body: $body);
+    }
+
+    /**
+     * Change a signature
+     *
+     * `PUT /public/v1/signatures/{id}`
+     *
+     * @param string $id Path parameter `id`.
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function updateSignature(string $id, array $body): mixed
+    {
+        return $this->nadia->request('PUT', '/public/v1/signatures/' . rawurlencode($id), body: $body);
+    }
+
+    /**
+     * Delete a signature
+     *
+     * `DELETE /public/v1/signatures/{id}`
+     *
+     * @param string $id Path parameter `id`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function deleteSignature(string $id): mixed
+    {
+        return $this->nadia->request('DELETE', '/public/v1/signatures/' . rawurlencode($id));
+    }
+
+    /**
+     * Take a channel out of service
+     *
+     * `POST /public/v1/integrations/{id}/disable`
+     *
+     * @param string $id Path parameter `id`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function disableChannel(string $id): mixed
+    {
+        return $this->nadia->request('POST', '/public/v1/integrations/' . rawurlencode($id) . '/disable');
+    }
+
+    /**
+     * Put a channel back in service
+     *
+     * `POST /public/v1/integrations/{id}/enable`
+     *
+     * @param string $id Path parameter `id`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function enableChannel(string $id): mixed
+    {
+        return $this->nadia->request('POST', '/public/v1/integrations/' . rawurlencode($id) . '/enable');
+    }
+
+    /**
+     * List the publications
+     *
+     * `GET /public/v1/publications`
+     *
+     * @param array{page?: string|int|bool, limit?: string|int|bool, platform?: string|int|bool, sort?: string|int|bool, order?: string|int|bool, integration?: string|int|bool, group?: string|int|bool} $query Query string.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function listPublications(array $query = []): mixed
+    {
+        return $this->nadia->request('GET', '/public/v1/publications', query: $query);
+    }
+
+    /**
+     * Remove the posts gone from their platform
+     *
+     * `POST /public/v1/publications/gone/remove`
+     *
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function removeGonePosts(array $body): mixed
+    {
+        return $this->nadia->request('POST', '/public/v1/publications/gone/remove', body: $body);
+    }
+
+    /**
+     * The default replies of the automations
+     *
+     * `GET /public/v1/automation-flows/default-replies`
+     *
+     * @param array{integrationId?: string|int|bool, workspaceId?: string|int|bool} $query Query string.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function getAutomationDefaultReplies(array $query = []): mixed
+    {
+        return $this->nadia->request('GET', '/public/v1/automation-flows/default-replies', query: $query);
+    }
+
+    /**
+     * List the auto-actions of a channel
+     *
+     * `GET /public/v1/integrations/{id}/plugs`
+     *
+     * @param string $id Path parameter `id`.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function listChannelPlugs(string $id): mixed
+    {
+        return $this->nadia->request('GET', '/public/v1/integrations/' . rawurlencode($id) . '/plugs');
+    }
+
+    /**
+     * Save an auto-action of a channel
+     *
+     * `POST /public/v1/integrations/{id}/plugs`
+     *
+     * @param string $id Path parameter `id`.
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function saveChannelPlug(string $id, array $body): mixed
+    {
+        return $this->nadia->request('POST', '/public/v1/integrations/' . rawurlencode($id) . '/plugs', body: $body);
+    }
+
+    /**
+     * Turn an auto-action on or off
+     *
+     * `PUT /public/v1/integrations/plugs/{id}/activate`
+     *
+     * @param string $id Path parameter `id`.
+     * @param array<string, mixed> $body JSON body.
+     * @return mixed The decoded JSON answer (`null` when there is none).
+     */
+    public function activateChannelPlug(string $id, array $body): mixed
+    {
+        return $this->nadia->request('PUT', '/public/v1/integrations/plugs/' . rawurlencode($id) . '/activate', body: $body);
     }
 }

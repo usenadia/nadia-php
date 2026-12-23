@@ -14,7 +14,7 @@ final class RateLimit
     public function __construct(
         public readonly ?int $limit = null,
         public readonly ?int $remaining = null,
-        /** Epoch seconds at which the window ends. */
+        /** Seconds until the window ends (`X-RateLimit-Reset` counts down, it is not a date). */
         public readonly ?int $reset = null,
         /** Seconds to wait, on a 429. */
         public readonly ?int $retryAfter = null,
