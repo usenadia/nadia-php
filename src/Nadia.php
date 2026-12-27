@@ -27,7 +27,7 @@ namespace UseNadia;
  */
 final class Nadia
 {
-    public const VERSION = '0.3.0';
+    public const VERSION = '0.4.0';
     public const DEFAULT_BASE_URL = 'https://app.usenadia.com/api';
 
     /** The types the upload in parts takes; anything else goes whole. */

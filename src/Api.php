@@ -18,7 +18,7 @@ namespace UseNadia;
  *
  *     $nadia->api->getChannelAnalytics($channelId, ['date' => '7']);
  *
- * 179 operations.
+ * 178 operations.
  */
 final class Api
 {
@@ -2081,19 +2081,6 @@ final class Api
     public function deleteMedia(string $id): mixed
     {
         return $this->nadia->request('DELETE', '/public/v1/media/' . rawurlencode($id));
-    }
-
-    /**
-     * The Wrapped of a year
-     *
-     * `GET /public/v1/wrapped/{year}`
-     *
-     * @param string $year Path parameter `year`.
-     * @return mixed The decoded JSON answer (`null` when there is none).
-     */
-    public function getWrapped(string $year): mixed
-    {
-        return $this->nadia->request('GET', '/public/v1/wrapped/' . rawurlencode($year));
     }
 
     /**
