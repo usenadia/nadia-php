@@ -51,7 +51,7 @@ $drafts = $nadia->postList([
     'endDate' => '2030-06-02T00:00:00.000Z',
 ])['posts'];
 
-$nadia->deletePost($postId); // the API never asks for a confirmation
+$nadia->deletePost($postId); // a published post needs deleteOnPlatform: true
 
 try {
     $nadia->postList(); // startDate and endDate are required
@@ -148,7 +148,6 @@ $card = $nadia->createContent([
     'hook' => 'Nobody told me about the third one.',
 ]);
 
-$nadia->moveContent($card['id'], 'SCRIPT');
 $nadia->updateContent($card['id'], ['script' => '…']);
 
 // Scheduled with $nadia->post([... 'posts' => [['group' => 'g-42', ...]]]):

@@ -27,7 +27,7 @@ namespace UseNadia;
  */
 final class Nadia
 {
-    public const VERSION = '0.2.0';
+    public const VERSION = '0.3.0';
     public const DEFAULT_BASE_URL = 'https://app.usenadia.com/api';
 
     /** The types the upload in parts takes; anything else goes whole. */
@@ -245,10 +245,20 @@ final class Nadia
         return $this->request('GET', '/public/v1/integrations', query: ['workspace' => $workspace]);
     }
 
-    /** Delete a post and everything published with it. The API never asks for a confirmation. */
-    public function deletePost(string $id): mixed
+    /**
+     * Delete a post and everything scheduled with it. A post not published yet
+     * leaves the calendar. A published post is online: pass
+     * `deleteOnPlatform: true` to delete it on its platform and in UseNadia,
+     * for good; without it, a {@see NadiaError} (409) says so and nothing is
+     * deleted.
+     */
+    public function deletePost(string $id, bool $deleteOnPlatform = false): mixed
     {
-        return $this->request('DELETE', '/public/v1/posts/' . rawurlencode($id));
+        return $this->request(
+            'DELETE',
+            '/public/v1/posts/' . rawurlencode($id),
+            query: $deleteOnPlatform ? ['deleteOnPlatform' => 'true'] : [],
+        );
     }
 
     // -- the rest of the surface ------------------------------------------ //
@@ -294,7 +304,7 @@ final class Nadia
     }
 
     /**
-     * Create a card — in `IDEA` unless `stage` says otherwise.
+     * Create a card. Leave `stage` out: deprecated, the API removes it on 2027-01-23.
      *
      * @param array<string, mixed> $body `title` and, optionally, `hook`, `script`, `tags`, `externalId`…
      */
@@ -305,7 +315,7 @@ final class Nadia
 
     /**
      * Create or update the card holding `externalId` (your own id). Re-running
-     * an import never duplicates; an existing card keeps its column.
+     * an import never duplicates.
      *
      * @param array<string, mixed> $body `externalId`, `title`, …
      */
@@ -324,7 +334,11 @@ final class Nadia
         return $this->request('PUT', '/public/v1/contents/' . rawurlencode($id), body: $body);
     }
 
-    /** Move a card to another column (to the bottom unless `$position` is given). */
+    /**
+     * Move a card to another column (to the bottom unless `$position` is given).
+     *
+     * @deprecated The idea box has no columns any more: the API removes it on 2027-01-23.
+     */
     public function moveContent(string $id, string $stage, ?float $position = null): mixed
     {
         return $this->request(
